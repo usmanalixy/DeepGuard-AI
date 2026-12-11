@@ -4,7 +4,7 @@
 
 1. Clone the repository, check out `develop`, and follow the README to install matching CPU builds of PyTorch and torchvision.
 2. Run `python -m pytest -q` to verify the environment.
-3. Put a trusted, locally trained visual checkpoint in `artifacts/image.pt`. Optionally install the GRU in `artifacts/video.pt` and the audio CNN in `artifacts/audio.pt`. Never load a model from an unknown source.
+3. Put a trusted, locally trained visual checkpoint in `artifacts/image.pt`. Optionally install the GRU in `artifacts/video.pt` and the audio CNN in `artifacts/audio.pt`. To reproduce the verified 12-frame preset, install its [matching policy](faceforensics-error-reduction.md#use-the-result-in-the-private-demo). Never load a model from an unknown source.
 4. Run `python -m uvicorn deepguard.api:app --host 127.0.0.1 --port 8000`. In a remote environment, use its private port-forwarding feature rather than a public link. Confirm `/health` lists the intended models.
 5. Upload an approved sample. Explain the main score, the area highlighted by Grad-CAM and any disagreement between components. Download the JSON report. Try a permitted image without a frontal face to demonstrate a graceful rejection.
 6. Present the results with clip counts, split rules and limitations. Say "20 of 23 clips on our small held-out subset", not "87% accurate in the real world".

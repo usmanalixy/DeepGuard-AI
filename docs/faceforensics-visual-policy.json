@@ -1,0 +1,8 @@
+{
+  "checkpoint_sha256": "b714ee82372dc9960f614b0ce12bb92274793886815fe52866cd2fe2a6c05da1",
+  "policy": {
+    "frame_count": 12,
+    "temperature": 0.4026225829873135,
+    "logit_boundary": 0.0
+  }
+}

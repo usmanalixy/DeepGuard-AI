@@ -1,5 +1,5 @@
 from pathlib import Path
-import base64,io,json,threading
+import base64,hashlib,io,json,math,threading
 import numpy as np
 import torch
 from PIL import Image
@@ -29,7 +29,7 @@ def gradcam(model,x,rgb):
 class Engine:
     def __init__(self,root='artifacts',device=None):
         self.device=torch.device(device or ('cuda' if torch.cuda.is_available() else 'cpu')); self.models={}; self.lock=threading.Lock()
-        self.fusion=None
+        self.fusion=None; self.visual_policy=None
         fusion_path=Path(root)/'fusion.json'
         if fusion_path.is_file(): self.fusion=json.loads(fusion_path.read_text())
         for name in ('image','video','audio'):
@@ -38,6 +38,22 @@ class Engine:
                 model,ck=load_model(p,self.device)
                 if ck['mode']!=name and (name, ck['mode'])!=('image','baseline'): raise ValueError(f'Wrong checkpoint at {p}')
                 self.models[name]=(model,ck)
+        policy_path=Path(root)/'visual_policy.json'
+        if policy_path.is_file():
+            image=self.models.get('image')
+            if not image or image[1]['mode']!='baseline':
+                raise ValueError('Visual policy needs the matching baseline image.pt')
+            saved=json.loads(policy_path.read_text())
+            policy=saved['policy']
+            with (Path(root)/'image.pt').open('rb') as f:
+                checksum=hashlib.file_digest(f,'sha256').hexdigest()
+            if saved['checkpoint_sha256']!=checksum:
+                raise ValueError('Visual policy does not match image.pt')
+            if (policy['frame_count'] not in (4,12)
+                or not math.isfinite(policy['temperature']) or policy['temperature']<=0
+                or not math.isfinite(policy['logit_boundary'])):
+                raise ValueError('Invalid visual policy parameters')
+            self.visual_policy=policy
     def predict(self,path,kind):
         with self.lock:
             if kind=='image':
@@ -53,7 +69,13 @@ class Engine:
             components={}; result={'kind':'video','sample_times':times,'scope':'12 sampled visual frames; embedded audio is not analysed. Largest face per frame; identity tracking not implemented.'}
             with torch.no_grad():
                 if 'image' in self.models:
-                    m,c=self.models['image']; z=torch.cat([m(chunk) for chunk in x.split(4)]); p=torch.sigmoid(z/c['temperature']).cpu().tolist(); result['frame_scores']=p; indices=np.linspace(0,len(z)-1,min(4,len(z)),dtype=int).tolist(); components['image']=probability(z[indices].mean(),c['temperature'])
+                    m,c=self.models['image']; z=torch.cat([m(chunk) for chunk in x.split(4)])
+                    policy=self.visual_policy or dict(frame_count=4,temperature=c['temperature'],logit_boundary=0)
+                    count=policy['frame_count']; temperature=policy['temperature']; boundary=policy['logit_boundary']
+                    indices=np.linspace(0,len(z)-1,min(count,len(z)),dtype=int).tolist()
+                    result['frame_scores']=torch.sigmoid(z/temperature).cpu().tolist()
+                    result['aggregation_frames']=len(indices)
+                    components['image']=probability(z[indices].mean()-boundary,temperature)
                 if 'video' in self.models:
                     m,c=self.models['video']; components['video']=probability(m(x.unsqueeze(0))[0],c['temperature'])
             # Prefer the verified spatial baseline when installed; retain the

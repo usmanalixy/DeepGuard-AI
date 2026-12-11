@@ -44,6 +44,10 @@ The initial 48-clip pilot showed that the pipeline could train, validate and eva
 
 The plain spatial model was the best at the pre-set decision cutoff on this subset. The GRU's ranking was stronger than its thresholded recall. It trained for one epoch, compared with three for the image models, so the result does not establish that temporal models are generally inferior. [Reproducibility and details](faceforensics-model-comparison.md).
 
+## Reducing detection errors on fresh clips
+
+We kept the stronger spatial weights fixed and compared four frames with twelve. The policy was chosen on validation clips, then evaluated on 68 other clips. It improved from 59/68 to 61/68 correct. Missed manipulated clips fell from 3 to 0, while false alarms rose from 6 to 7. Four additional test clips could not be scored after face preprocessing. This result supports the 12-frame preset for the research demo, but not a claim about unseen datasets or real-world error rates. [Method and operational trade-off](faceforensics-error-reduction.md).
+
 ## Responsible use and limitations
 
 The demo can miss manipulations or flag authentic media. Its score is not a guarantee or the probability that a person lied. Do not use results as the sole basis for accusations or consequential decisions. Haar face selection works best with a clear frontal face and does not track identity: a crowded shot or cut can change the person selected. Compression, unseen generators, lighting, demographics and recording devices may change results. The reported visual split has too few independent source pairs to justify real-world, cross-dataset or fairness claims.
