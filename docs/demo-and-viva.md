@@ -9,6 +9,10 @@
 5. Upload an approved sample. Explain the main score, the area highlighted by Grad-CAM and any disagreement between components. Download the JSON report. Try a permitted image without a frontal face to demonstrate a graceful rejection.
 6. Present the results with clip counts, split rules and limitations. Say "20 of 23 clips on our small held-out subset", not "87% accurate in the real world".
 
+### What is ready to demonstrate
+
+Image, video and FLAC uploads returned successful responses on the private CPU demo. Keep the test file small and approved for use. The visual score can flag possibilities, not prove tampering. The audio model is experimental: all scores on the 100-clip pilot fell inside the app's uncertainty band. An “uncertain” audio result is expected and is an honest part of the demo.
+
 ## Viva questions
 
 1. **Why split by source pair instead of by frame?** Adjacent frames and related videos share the same face, background and compression. Random frame splitting lets near-identical examples reach training and test.

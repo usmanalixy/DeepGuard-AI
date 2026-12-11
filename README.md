@@ -71,9 +71,10 @@ For AWS private demo deploy on a CPU VM or container service with authorized wei
 ## Report and presentation
 
 - [Project report](docs/project-report.md)
+- [Speech pilot results and limitations](docs/asvspoof-audio-pilot.md)
 - [Private demo instructions and viva questions](docs/demo-and-viva.md)
 
 For the official local ASVspoof 2019 LA archive, use `python -m deepguard.asvspoof_manifest --root data/LA --out data/audio.csv` to verify speaker separation and build the input CSV. After evaluation, run `python -m deepguard.audio_metrics artifacts/audio_test.predictions.json` for empirical EER.
 
 ## 7. Tests and limitations
-`python -m pytest -q` covers model shapes, input transforms, invalid faces, manifest leakage, evaluation metrics, no-weight API handling, Grad-CAM and synthetic audio feature extraction. These are smoke tests, not proof of model performance. CPU training on real FaceForensics++ clips is documented in [the fixed-split comparison](docs/faceforensics-model-comparison.md). GPU and Docker/AWS deployment are not verified. Review the academic guide in the conversation for reporting and error handling. Source: official PyTorch, FaceForensics++, Celeb-DF and ASVspoof dataset documentation.
+`python -m pytest -q` covers model shapes, input transforms, invalid faces, manifest leakage, evaluation metrics, no-weight API handling, Grad-CAM and synthetic audio feature extraction. These are smoke tests, not proof of model performance. CPU speech training and limited 2021 evaluation are documented in [the audio pilot](docs/asvspoof-audio-pilot.md). CPU training on real FaceForensics++ clips is documented in [the fixed-split comparison](docs/faceforensics-model-comparison.md). GPU and Docker/AWS deployment are not verified. Review the academic guide in the conversation for reporting and error handling. Source: official PyTorch, FaceForensics++, Celeb-DF and ASVspoof dataset documentation.

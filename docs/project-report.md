@@ -75,9 +75,13 @@ We kept the stronger spatial weights fixed and compared four frames with twelve.
 
 With the frozen policy, synthetic JPEG quality 45 reduced correct decisions from 61/68 to 55/68. Reducing crops to 112×112 and resizing back yielded 39/68 correct and 29 false alarms. This measures sensitivity of the crop classifier rather than full-video robustness. With the demo's uncertainty band, of 72 raw test clips, 60 judgments were correct, five were wrong, three were uncertain and four could not be processed. Do not compare this directly with the forced binary result of 61/68.
 
+### Standalone speech results
+
+The audio CNN correctly classified 60 of 100 scored clips on the ASVspoof 2019 LA pilot (EER 46.0%). Without retraining, it got 12 of 24 right on a bounded ASVspoof 2021 DF sample (EER 38.9%). Neither is a full challenge result. The 2019 audio test scores all fell within the demo's uncertainty band, and the 2021 subset lost 22 of 46 inputs during decoding. These audio runs validate the prototype path, not a reliable speech authenticity detector. [Speech data, results and reproduction](asvspoof-audio-pilot.md).
+
 ## 9. Testing
 
-Unit tests cover feature dimensions, malformed input, split leakage, one-class metric errors, deterministic audio sampling, checkpoint matching, and API behavior when weights are missing. The local API also successfully inspected approved image and video media with the selected spatial checkpoint and the temporal scorer loaded. End-to-end tests are not model validation. Docker, GPU training and AWS deployment were not verified in this experiment.
+Unit tests cover feature dimensions, malformed input, split leakage, one-class metric errors, deterministic audio sampling, checkpoint matching, and API behavior when weights are missing. The local API also successfully inspected approved image and video media with the selected spatial checkpoint and the temporal scorer loaded. The standalone audio upload also succeeded. End-to-end tests are not model validation. Docker, GPU training and AWS deployment were not verified in this experiment.
 
 ## 10. Responsible use and limitations
 
