@@ -55,7 +55,8 @@ Repeat baseline evaluation. For Celeb-DF v2 build a new CSV with official test l
 ## 5. Application
 ```
 # Use a trusted, locally trained baseline checkpoint as artifacts/image.pt.
-# It supplies the primary video score; the GRU still appears as a component.
+# With artifacts/video.pt installed, the GRU supplies the primary video score.
+# The spatial score is shown separately and is used if the GRU is unavailable.
 python -m uvicorn deepguard.api:app --host 127.0.0.1 --port 8000
 ```
 In Codespaces select Ports > 8000 > Open in Browser; keep port private. On a local machine open http://localhost:8000 . API documentation: `/docs`. `/health` lists loaded weights. A missing model returns HTTP 503, never a random prediction. Checkpoint names must be image.pt, video.pt, audio.pt. Restart after replacing weights. `curl -F 'file=@sample.jpg' http://localhost:8000/predict`.

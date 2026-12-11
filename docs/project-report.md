@@ -69,7 +69,7 @@ The plain spatial model was the best at the pre-set decision cutoff on this subs
 
 ### Reducing detection errors on fresh clips
 
-We kept the stronger spatial weights fixed and compared four frames with twelve. The policy was chosen on validation clips, then evaluated on 68 other clips. It improved from 59/68 to 61/68 correct. Missed manipulated clips fell from 3 to 0, while false alarms rose from 6 to 7. Four additional test clips could not be scored after face preprocessing. This result supports the 12-frame preset for the research demo, but not a claim about unseen datasets or real-world error rates. [Method and operational trade-off](faceforensics-error-reduction.md).
+We kept the stronger spatial weights fixed and compared four frames with twelve. The policy was chosen on validation clips, then evaluated on 68 other clips. It improved from 59/68 to 61/68 correct. Missed manipulated clips fell from 3 to 0, while false alarms rose from 6 to 7. Four additional test clips could not be scored after face preprocessing. The demo keeps this optional 12-frame spatial score for comparison. As specified in the guide, the GRU supplies the primary video score when installed. These results do not establish performance on unseen datasets or real-world media. [Method and operational trade-off](faceforensics-error-reduction.md).
 
 ### Robustness and real demo behavior
 

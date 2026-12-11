@@ -78,10 +78,9 @@ class Engine:
                     components['image']=probability(z[indices].mean()-boundary,temperature)
                 if 'video' in self.models:
                     m,c=self.models['video']; components['video']=probability(m(x.unsqueeze(0))[0],c['temperature'])
-            # Prefer the verified spatial baseline when installed; retain the
-            # temporal score as a diagnostic, not an unvalidated ensemble.
-            spatial = self.models.get('image')
-            primary = 'image' if spatial and spatial[1]['mode']=='baseline' else 'video' if 'video' in components else 'image'
+            # Follow the guide: GRU first, spatial only when GRU is unavailable.
+            # An explicitly installed fusion configuration can override this.
+            primary = 'video' if 'video' in components else 'image'
             p=components[primary]
             if self.fusion is not None and {'video','image'}.issubset(components):
                 p=fuse(components,self.fusion); components['fusion']=p; primary='fusion'

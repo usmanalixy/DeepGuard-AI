@@ -13,7 +13,7 @@ class Stub(torch.nn.Module):
         return torch.full((x.shape[0],), self.logit)
 
 
-def test_installed_spatial_baseline_is_the_video_default(tmp_path, monkeypatch):
+def test_gru_is_the_video_default_even_with_spatial_baseline(tmp_path, monkeypatch):
     for name in ("image", "video"):
         (tmp_path / f"{name}.pt").touch()
     def load(path, device):
@@ -24,9 +24,9 @@ def test_installed_spatial_baseline_is_the_video_default(tmp_path, monkeypatch):
     monkeypatch.setattr(inference, "gradcam", lambda *args: None)
     engine = inference.Engine(tmp_path, "cpu")
     result = engine.predict("stub.mp4", "video")
-    assert result["primary_component"] == "image"
-    assert result["score"] == result["components"]["image"] > result["components"]["video"]
-    assert result["verdict"] == "likely manipulated"
+    assert result["primary_component"] == "video"
+    assert result["score"] == result["components"]["video"] < result["components"]["image"]
+    assert result["verdict"] == "likely genuine"
 
 
 def test_policy_is_applied_only_to_matching_weights(tmp_path, monkeypatch):
@@ -42,9 +42,26 @@ def test_policy_is_applied_only_to_matching_weights(tmp_path, monkeypatch):
     monkeypatch.setattr(inference, "read_video", lambda path: (np.zeros((12, 8, 8, 3), dtype=np.uint8), list(range(12))))
     monkeypatch.setattr(inference, "gradcam", lambda *args: None)
     result = inference.Engine(tmp_path, "cpu").predict("stub.mp4", "video")
+    assert result["primary_component"] == "image"
     assert result["aggregation_frames"] == 12
     assert result["score"] == inference.probability(1., 1.)
     (tmp_path / "image.pt").write_bytes(b"other")
     import pytest
     with pytest.raises(ValueError, match="does not match"):
         inference.Engine(tmp_path, "cpu")
+
+
+def test_explicit_fusion_overrides_gru_default(tmp_path, monkeypatch):
+    import json
+    for name in ("image", "video"):
+        (tmp_path / f"{name}.pt").touch()
+    (tmp_path / "fusion.json").write_text(json.dumps({"configured": True}))
+    monkeypatch.setattr(inference, "load_model", lambda path, device: (
+        Stub(2. if path.stem == "image" else -2.), dict(mode=path.stem, temperature=1.)))
+    monkeypatch.setattr(inference, "read_video", lambda path: (np.zeros((12, 8, 8, 3), dtype=np.uint8), list(range(12))))
+    monkeypatch.setattr(inference, "gradcam", lambda *args: None)
+    monkeypatch.setattr(inference, "fuse", lambda scores, config: .55)
+    result = inference.Engine(tmp_path, "cpu").predict("stub.mp4", "video")
+    assert result["primary_component"] == "fusion"
+    assert result["score"] == result["components"]["fusion"] == .55
+    assert result["verdict"] == "uncertain"
