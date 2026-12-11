@@ -29,3 +29,13 @@ def test_audio_split_rejects_speaker_overlap(tmp_path):
     make_extraction(tmp_path, overlap=True)
     with pytest.raises(ValueError, match="Speaker appears in multiple splits"):
         build(tmp_path)
+
+
+def test_subsampling_stable_to_manifest_order_and_checks_size(tmp_path):
+    from deepguard.asvspoof_manifest import subset_rows
+    make_extraction(tmp_path)
+    rows = build(tmp_path)
+    caps = dict(train=1, val=1, test=1)
+    assert subset_rows(rows, caps, 42) == subset_rows(list(reversed(rows)), caps, 42)
+    with pytest.raises(ValueError, match="fewer than"):
+        subset_rows(rows, dict(train=2, val=1, test=1), 42)
