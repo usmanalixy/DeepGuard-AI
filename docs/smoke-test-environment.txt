@@ -1,0 +1,10 @@
+Python: 3.13.5 (main, Jul 15 2026, 20:25:40) [GCC 14.2.0]
+torch: 2.10.0+cpu
+torchvision: 0.25.0+cpu
+OpenCV: 4.13.0
+NumPy: 2.3.5
+FastAPI: 0.128.2
+librosa: 0.11.0
+soundfile: 0.13.1
+scikit-learn: 1.8.0
+Test result: 11 passed (local CPU smoke tests; no real dataset training).

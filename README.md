@@ -1,26 +1,63 @@
 # DeepGuard AI
+BTech AI & Data Science research prototype. Image facial forgery detector (EfficientNet-B0 + FFT), 12-frame video GRU, standalone 4-second audio CNN, optional paired visual score fusion, Grad-CAM, FastAPI and a same-origin web interface. **No trained weights or datasets are included.** Scores are not proof of authenticity.
 
-Final-year B.Tech AI & Data Science major project: an explainable deepfake detection framework using spatial, temporal, and frequency-domain analysis.
+## 1. Setup (Linux/Codespaces)
+Use Python 3.11. Install ffmpeg and libsndfile1 (`sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1`).
+```
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python -m pip check
+python -m pytest -q
+```
+For GPU use the official matched torch/torchvision installation at https://pytorch.org/get-started/locally/ instead of the CPU command. Check `python -c "import torch,torchvision; print(torch.__version__,torchvision.__version__,torch.cuda.is_available())"`. Keep dependencies up to date, and capture `python -m pip freeze > requirements-lock.txt` after installation. Do not share dataset files, credentials or private user uploads in Git.
 
-## Status
+## 2. Data
+Request FaceForensics++ access: https://github.com/ondyari/FaceForensics . Start with c23 original and Deepfakes videos. Download their official train/val/test split JSONs from the official repository (`dataset/splits`). Keep the released directory layout. Then:
+```
+python -m deepguard.ff_manifest --root data/ffpp --splits data/splits --out data/visual.csv
+python -m deepguard.preprocess --manifest data/visual.csv --output data/visual_prepared --errors artifacts/visual_rejected.json
+```
+For other datasets, create a CSV `path,label,split,group,kind` (label 0=real, 1=fake; split train/val/test; kind image/video/audio). Relative paths are relative to the CSV's directory. `group` must identify a source family (both original and all derivatives, ideally all recordings from the same identity/speaker); the same group cannot appear in multiple splits. Check for duplicate content under different names independently. For standalone audio use ASVspoof 2019 LA train/dev/eval for training and validation/testing, with ASVspoof 2021 DF as independent evaluation. Parse labels from official protocols, not filenames. Data rights and approvals apply. Example template: docs/manifest_example.csv. It refers to example files that you must replace.
+```
+python -m deepguard.preprocess --manifest data/audio.csv --output data/audio_prepared --errors artifacts/audio_rejected.json
+```
+Do not move prepared folders across systems without rewriting the absolute paths in the prepared manifest. Rejected files are logged; review rejection rates for each class and domain. No-face results are abstentions, not real classifications. Haar detector is only a baseline; replace with robust detection/tracking and rerun all training to improve it.
 
-Environment setup is the first milestone. No datasets, model weights, measured detection scores, or deployed service are included yet. This is intended as a forensic aid, not proof that a file is authentic or manipulated.
+## 3. Training
+Run a one-epoch smoke test before long training. Use GPU for serious training, workers=0 initially, reduce batch size if memory is insufficient. Ensure each split has both labels.
+```
+python -m deepguard.train fit --mode baseline --manifest data/visual_prepared/manifest.csv --batch 8 --epochs 1 --out artifacts/smoke.pt
+python -m deepguard.train fit --mode baseline --manifest data/visual_prepared/manifest.csv --batch 16 --epochs 15 --out artifacts/baseline.pt
+python -m deepguard.train fit --mode image --manifest data/visual_prepared/manifest.csv --batch 16 --epochs 15 --out artifacts/image.pt
+python -m deepguard.train fit --mode video --manifest data/visual_prepared/manifest.csv --image-checkpoint artifacts/image.pt --batch 2 --epochs 15 --out artifacts/video.pt
+python -m deepguard.train fit --mode audio --manifest data/audio_prepared/manifest.csv --batch 32 --epochs 15 --out artifacts/audio.pt
+```
+Pretrained EfficientNet weights download on first visual training. `--no-pretrained` is for offline smoke tests or training from scratch, not an equivalent accuracy setting. Best checkpoint is selected by validation ROC-AUC, early stopping is enabled, loss is class-weighted BCE, and temperature calibration is fitted on validation. The files are inference checkpoints, not full optimizer-resume checkpoints. For rigorous research, separate selection and calibration datasets and use independent test sets. Image-model metrics aggregate four frame logits per source video; for still-image deployment use a genuine still-image calibration/test corpus too.
 
-## Set up in Codespaces
+## 4. Evaluation
+```
+python -m deepguard.train evaluate --manifest data/visual_prepared/manifest.csv --checkpoint artifacts/image.pt --out artifacts/image_test.json
+python -m deepguard.train evaluate --manifest data/visual_prepared/manifest.csv --checkpoint artifacts/video.pt --batch 2 --out artifacts/video_test.json
+python -m deepguard.train evaluate --manifest data/audio_prepared/manifest.csv --checkpoint artifacts/audio.pt --out artifacts/audio_test.json
+```
+Repeat baseline evaluation. For Celeb-DF v2 build a new CSV with official test labels and all test rows marked `test`; preprocess with identical settings. Do not retrain or tune on it. Compare ROC-AUC, F1, recall, precision, Brier score, confusion matrix, latency and abstention/coverage. Benchmark low resolution and compression separately, without contaminating training. Optional visual score fusion: generate paired image/video probabilities on identical clips in a separate calibration corpus and independent evaluation corpus, CSV columns `image,video,label`. You can join the predictions JSONs from evaluate by path (never row index). Verify matching labels and no leakage. Run `python -m deepguard.fusion --calibration data/fusion_cal.csv --test data/fusion_test.csv --out artifacts/fusion_candidate.json`. Only rename to `fusion.json` if selected by a separate validation experiment; do not use final test to select. Embedded video audio is not analyzed; future audiovisual fusion requires aligned clips and joint labels, e.g. a permitted FakeAVCeleb research dataset. Never average arbitrary model probabilities without validating fusion.
 
-1. Sync `main` in VS Code. In an existing Codespace, use **Codespaces: Rebuild Container** to apply the Python 3.11 dev-container configuration. Open a new terminal afterward.
-2. Check the environment: `python scripts/check_environment.py`.
-3. For the image baseline work, create an isolated environment: `python -m venv .venv`, then `source .venv/bin/activate` on Linux/Codespaces. Use the [official PyTorch installer](https://pytorch.org/get-started/locally/) to select Linux, Pip and CPU, and install matching `torch` and `torchvision` builds. Re-run `python scripts/check_environment.py --image-stack` to check imports and run an offline EfficientNet-B0 forward pass without pretrained weights.
-4. Use a separate GPU environment for larger training runs. Codespaces is the development workspace, not the assumed GPU training machine.
+## 5. Application
+```
+python -m uvicorn deepguard.api:app --host 0.0.0.0 --port 8000
+```
+In Codespaces select Ports > 8000 > Open in Browser; keep port private. On a local machine open http://localhost:8000 . API documentation: `/docs`. `/health` lists loaded weights. A missing model returns HTTP 503, never a random prediction. Checkpoint names must be image.pt, video.pt, audio.pt. Restart after replacing weights. `curl -F 'file=@sample.jpg' http://localhost:8000/predict`.
+Uploads are removed after request completion; the browser can download a report containing cropped face heatmap data. 50 MiB file limit, 120-second media duration, 12 sampled video frames, first 4 seconds audio, largest frontal face. No identity tracking. Grad-CAM is attention, not a pixel-level manipulation mask. Uncertainty band 0.4–0.6 is a heuristic, not a statistically calibrated abstention guarantee. Report actual measured errors and coverage. MP3/MOV/AVI support depends on codecs.
 
-If the version check fails, select the container's Python 3.11 interpreter. If the image-stack check fails, use `python -m pip show torch torchvision` in the same virtual environment and reinstall a matching pair from PyTorch's selector. Don't mix CPU and CUDA wheels in one environment.
+## 6. Container
+```
+docker build -t deepguard-ai .
+docker run --rm -p 127.0.0.1:8000:8000 -v "$PWD/artifacts:/models:ro" deepguard-ai
+```
+For AWS private demo deploy on a CPU VM or container service with authorized weights mounted read-only. Use TLS, authentication, request-body limit at proxy, timeouts, rate limiting, sandboxed decoder, disk quota, per-user job limits, and logging without private media. Do not publicly expose this development server. Stop or delete cloud resources to avoid charges. The API's own limit occurs after multipart parsing; enforce upstream limits too. Use one worker initially to avoid duplicating models in RAM. A production-grade background job queue and decoder isolation are not included.
 
-## Development order
-
-1. Environment setup, then dataset permissions, provenance and leakage-free splits.
-2. Image baseline: EfficientNet-B0. Keep frames and derivatives of the same source video together; group by identity where metadata permits. Preserve an independent test set.
-3. Add FFT frequency features, then CNN + GRU video analysis and CNN + log-Mel audio analysis.
-4. Compare branches, calibrate and fuse scores, and add Grad-CAM explanations.
-5. Build the FastAPI backend and initial HTML/CSS/JavaScript frontend. Add reports and independent evaluation before Docker/AWS deployment.
-
-Dataset candidates from the guide: [FaceForensics++](https://github.com/ondyari/FaceForensics), [Celeb-DF v2](https://github.com/yuezunli/celeb-deepfakeforensics), [DFDC](https://www.kaggle.com/c/deepfake-detection-challenge/data), and [ASVspoof](https://www.asvspoof.org/index2021.html). Review each provider's terms before downloading. Keep raw media, model artifacts, and credentials out of Git.
+## 7. Tests and limitations
+`python -m pytest -q` covers model shapes, input transforms, invalid faces, manifest leakage, evaluation metrics, no-weight API handling, Grad-CAM and synthetic audio feature extraction. These are smoke tests, not proof of model performance. Real data training, GPU and Docker/AWS deployment remain unverified. Review the academic guide in the conversation for reporting and error handling. Source: official PyTorch, FaceForensics++, Celeb-DF and ASVspoof dataset documentation.

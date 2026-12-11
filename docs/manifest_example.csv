@@ -1,0 +1,7 @@
+path,label,split,group,kind
+examples/real_a.mp4,0,train,source_family_a,video
+examples/fake_a.mp4,1,train,source_family_a,video
+examples/real_b.mp4,0,val,source_family_b,video
+examples/fake_b.mp4,1,val,source_family_b,video
+examples/real_c.mp4,0,test,source_family_c,video
+examples/fake_c.mp4,1,test,source_family_c,video
