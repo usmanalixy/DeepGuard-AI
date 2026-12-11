@@ -17,6 +17,7 @@ For GPU use the official matched torch/torchvision installation at https://pytor
 ## 2. Data
 Request FaceForensics++ access: https://github.com/ondyari/FaceForensics . Start with c23 original and Deepfakes videos. Download their official train/val/test split JSONs from the official repository (`dataset/splits`). Keep the released directory layout. Then:
 ```
+python -m deepguard.ff_preflight --splits data/splits --root data/ffpp
 python -m deepguard.ff_manifest --root data/ffpp --splits data/splits --out data/visual.csv
 python -m deepguard.preprocess --manifest data/visual.csv --output data/visual_prepared --errors artifacts/visual_rejected.json
 ```
