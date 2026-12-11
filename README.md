@@ -1,5 +1,5 @@
 # DeepGuard AI
-BTech AI & Data Science research prototype. Image facial forgery detector (EfficientNet-B0 + FFT), 12-frame video GRU, standalone 4-second audio CNN, optional paired visual score fusion, Grad-CAM, FastAPI and a same-origin web interface. **No trained weights or datasets are included.** Scores are not proof of authenticity.
+BTech AI & Data Science research prototype. Image facial forgery detector (plain EfficientNet-B0 or EfficientNet-B0 + FFT), 12-frame video GRU, standalone 4-second audio CNN, optional paired visual score fusion, Grad-CAM, FastAPI and a same-origin web interface. **No trained weights or datasets are included.** Scores are not proof of authenticity.
 
 ## 1. Setup (Linux/Codespaces)
 Use Python 3.11. Install ffmpeg and libsndfile1 (`sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1`).
@@ -44,11 +44,19 @@ python -m deepguard.train evaluate --manifest data/visual_prepared/manifest.csv 
 python -m deepguard.train evaluate --manifest data/visual_prepared/manifest.csv --checkpoint artifacts/video.pt --batch 2 --out artifacts/video_test.json
 python -m deepguard.train evaluate --manifest data/audio_prepared/manifest.csv --checkpoint artifacts/audio.pt --out artifacts/audio_test.json
 ```
+For a fresh, source-disjoint FaceForensics++ subset prepared with both validation and test rows, compare four-frame and twelve-frame spatial aggregation with a fixed decision grid:
+```bash
+python -m deepguard.visual_policy --manifest data/fresh/manifest.csv --checkpoint artifacts/baseline.pt --output artifacts/fresh_metrics.json
+```
+The candidate and selection metrics are saved before the held-out test is scored. Keep this policy experimental unless separately verified. The command gives forced binary metrics; the demo's uncertainty policy is distinct.
+
 Repeat baseline evaluation. For Celeb-DF v2 build a new CSV with official test labels and all test rows marked `test`; preprocess with identical settings. Do not retrain or tune on it. Compare ROC-AUC, F1, recall, precision, Brier score, confusion matrix, latency and abstention/coverage. Benchmark low resolution and compression separately, without contaminating training. Optional visual score fusion: generate paired image/video probabilities on identical clips in a separate calibration corpus and independent evaluation corpus, CSV columns `image,video,label`. You can join the predictions JSONs from evaluate by path (never row index). Verify matching labels and no leakage. Run `python -m deepguard.fusion --calibration data/fusion_cal.csv --test data/fusion_test.csv --out artifacts/fusion_candidate.json`. Only rename to `fusion.json` if selected by a separate validation experiment; do not use final test to select. Embedded video audio is not analyzed; future audiovisual fusion requires aligned clips and joint labels, e.g. a permitted FakeAVCeleb research dataset. Never average arbitrary model probabilities without validating fusion.
 
 ## 5. Application
 ```
-python -m uvicorn deepguard.api:app --host 0.0.0.0 --port 8000
+# Use a trusted, locally trained baseline checkpoint as artifacts/image.pt.
+# It supplies the primary video score; the GRU still appears as a component.
+python -m uvicorn deepguard.api:app --host 127.0.0.1 --port 8000
 ```
 In Codespaces select Ports > 8000 > Open in Browser; keep port private. On a local machine open http://localhost:8000 . API documentation: `/docs`. `/health` lists loaded weights. A missing model returns HTTP 503, never a random prediction. Checkpoint names must be image.pt, video.pt, audio.pt. Restart after replacing weights. `curl -F 'file=@sample.jpg' http://localhost:8000/predict`.
 Uploads are removed after request completion; the browser can download a report containing cropped face heatmap data. 50 MiB file limit, 120-second media duration, 12 sampled video frames, first 4 seconds audio, largest frontal face. No identity tracking. Grad-CAM is attention, not a pixel-level manipulation mask. Uncertainty band 0.4–0.6 is a heuristic, not a statistically calibrated abstention guarantee. Report actual measured errors and coverage. MP3/MOV/AVI support depends on codecs.
@@ -61,4 +69,4 @@ docker run --rm -p 127.0.0.1:8000:8000 -v "$PWD/artifacts:/models:ro" deepguard-
 For AWS private demo deploy on a CPU VM or container service with authorized weights mounted read-only. Use TLS, authentication, request-body limit at proxy, timeouts, rate limiting, sandboxed decoder, disk quota, per-user job limits, and logging without private media. Do not publicly expose this development server. Stop or delete cloud resources to avoid charges. The API's own limit occurs after multipart parsing; enforce upstream limits too. Use one worker initially to avoid duplicating models in RAM. A production-grade background job queue and decoder isolation are not included.
 
 ## 7. Tests and limitations
-`python -m pytest -q` covers model shapes, input transforms, invalid faces, manifest leakage, evaluation metrics, no-weight API handling, Grad-CAM and synthetic audio feature extraction. These are smoke tests, not proof of model performance. Real data training, GPU and Docker/AWS deployment remain unverified. Review the academic guide in the conversation for reporting and error handling. Source: official PyTorch, FaceForensics++, Celeb-DF and ASVspoof dataset documentation.
+`python -m pytest -q` covers model shapes, input transforms, invalid faces, manifest leakage, evaluation metrics, no-weight API handling, Grad-CAM and synthetic audio feature extraction. These are smoke tests, not proof of model performance. CPU training on real FaceForensics++ clips is documented in [the fixed-split comparison](docs/faceforensics-model-comparison.md). GPU and Docker/AWS deployment are not verified. Review the academic guide in the conversation for reporting and error handling. Source: official PyTorch, FaceForensics++, Celeb-DF and ASVspoof dataset documentation.

@@ -36,7 +36,7 @@ class Engine:
             p=Path(root)/(name+'.pt')
             if p.is_file():
                 model,ck=load_model(p,self.device)
-                if ck['mode']!=name: raise ValueError(f'Wrong checkpoint at {p}')
+                if ck['mode']!=name and (name, ck['mode'])!=('image','baseline'): raise ValueError(f'Wrong checkpoint at {p}')
                 self.models[name]=(model,ck)
     def predict(self,path,kind):
         with self.lock:
@@ -56,10 +56,13 @@ class Engine:
                     m,c=self.models['image']; z=torch.cat([m(chunk) for chunk in x.split(4)]); p=torch.sigmoid(z/c['temperature']).cpu().tolist(); result['frame_scores']=p; indices=np.linspace(0,len(z)-1,min(4,len(z)),dtype=int).tolist(); components['image']=probability(z[indices].mean(),c['temperature'])
                 if 'video' in self.models:
                     m,c=self.models['video']; components['video']=probability(m(x.unsqueeze(0))[0],c['temperature'])
-            # Video temporal model is primary; no unvalidated averaging of correlated models.
-            p=components.get('video',components.get('image'))
+            # Prefer the verified spatial baseline when installed; retain the
+            # temporal score as a diagnostic, not an unvalidated ensemble.
+            spatial = self.models.get('image')
+            primary = 'image' if spatial and spatial[1]['mode']=='baseline' else 'video' if 'video' in components else 'image'
+            p=components[primary]
             if self.fusion is not None and {'video','image'}.issubset(components):
-                p=fuse(components,self.fusion); components['fusion']=p
+                p=fuse(components,self.fusion); components['fusion']=p; primary='fusion'
             if 'image' in self.models:
                 m,_=self.models['image']; i=int(np.argmax(result['frame_scores'])); result['heatmap_png_base64']=gradcam(m,x[i:i+1],frames[i]); result['heatmap_time']=times[i]
-            result.update(score=p,verdict=verdict(p),components=components); return result
+            result.update(score=p,verdict=verdict(p),components=components,primary_component=primary); return result
