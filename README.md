@@ -68,5 +68,12 @@ docker run --rm -p 127.0.0.1:8000:8000 -v "$PWD/artifacts:/models:ro" deepguard-
 ```
 For AWS private demo deploy on a CPU VM or container service with authorized weights mounted read-only. Use TLS, authentication, request-body limit at proxy, timeouts, rate limiting, sandboxed decoder, disk quota, per-user job limits, and logging without private media. Do not publicly expose this development server. Stop or delete cloud resources to avoid charges. The API's own limit occurs after multipart parsing; enforce upstream limits too. Use one worker initially to avoid duplicating models in RAM. A production-grade background job queue and decoder isolation are not included.
 
+## Report and presentation
+
+- [Project report](docs/project-report.md)
+- [Private demo instructions and viva questions](docs/demo-and-viva.md)
+
+For the official local ASVspoof 2019 LA archive, use `python -m deepguard.asvspoof_manifest --root data/LA --out data/audio.csv` to verify speaker separation and build the input CSV. After evaluation, run `python -m deepguard.audio_metrics artifacts/audio_test.predictions.json` for empirical EER.
+
 ## 7. Tests and limitations
 `python -m pytest -q` covers model shapes, input transforms, invalid faces, manifest leakage, evaluation metrics, no-weight API handling, Grad-CAM and synthetic audio feature extraction. These are smoke tests, not proof of model performance. CPU training on real FaceForensics++ clips is documented in [the fixed-split comparison](docs/faceforensics-model-comparison.md). GPU and Docker/AWS deployment are not verified. Review the academic guide in the conversation for reporting and error handling. Source: official PyTorch, FaceForensics++, Celeb-DF and ASVspoof dataset documentation.

@@ -1,0 +1,23 @@
+# Demo checklist and viva preparation
+
+## Run privately
+
+1. Clone the repository, check out `develop`, and follow the README to install matching CPU builds of PyTorch and torchvision.
+2. Run `python -m pytest -q` to verify the environment.
+3. Put a trusted, locally trained visual checkpoint in `artifacts/image.pt`. Optionally install the GRU in `artifacts/video.pt` and the audio CNN in `artifacts/audio.pt`. Never load a model from an unknown source.
+4. Run `python -m uvicorn deepguard.api:app --host 127.0.0.1 --port 8000`. In a remote environment, use its private port-forwarding feature rather than a public link. Confirm `/health` lists the intended models.
+5. Upload an approved sample. Explain the main score, the area highlighted by Grad-CAM and any disagreement between components. Download the JSON report. Try a permitted image without a frontal face to demonstrate a graceful rejection.
+6. Present the results with clip counts, split rules and limitations. Say "20 of 23 clips on our small held-out subset", not "87% accurate in the real world".
+
+## Viva questions
+
+1. **Why split by source pair instead of by frame?** Adjacent frames and related videos share the same face, background and compression. Random frame splitting lets near-identical examples reach training and test.
+2. **What is the baseline?** Pretrained EfficientNet-B0 fine-tuned on face crops. The system scores a clip by averaging four sampled frame logits and applying a sigmoid.
+3. **What did FFT add?** A second input view using image-frequency magnitudes. It did not improve the measured result on the initial subset.
+4. **Why did a higher GRU ROC-AUC not guarantee a better F1?** ROC-AUC measures ranking over thresholds; F1 uses one decision threshold. The GRU missed several fakes at that threshold.
+5. **Why keep the audio model separate?** Audio labels describe speech spoofing; a video label does not identify whether its soundtrack was manipulated. Joint fusion needs annotated paired samples.
+6. **What does temperature scaling change?** The confidence scale. Positive temperature leaves the score ordering intact, so it does not fix ranking or by itself change the sign of a logit.
+7. **What is a false negative?** A manipulated item that the model labels genuine. A false positive labels a genuine item manipulated. The demo can also say uncertain.
+8. **How would you improve reliability?** Add source-disjoint data and multiple manipulation families, test outside the training dataset and audit failures by quality and identity. Do not tune parameters on the final test set.
+9. **What does Grad-CAM show?** Pixels in the crop that influenced the visual score. It is not a forensic mask.
+10. **Why reject an upload?** If decoding or face detection fails, a precise explanation is more useful than an unsupported score.
