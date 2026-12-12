@@ -14,6 +14,9 @@ SR = 16000
 class MediaError(ValueError):
     pass
 
+class NoFaceError(MediaError):
+    """No sufficiently clear frontal face was detected."""
+
 def face_crop(rgb):
     if rgb.ndim != 3 or rgb.shape[2] != 3 or rgb.shape[0]*rgb.shape[1] > MAX_PIXELS:
         raise MediaError('Invalid or oversized image')
@@ -27,7 +30,7 @@ def face_crop(rgb):
     gray = cv2.cvtColor(small,cv2.COLOR_RGB2GRAY)
     boxes = cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(35,35))
     if len(boxes)==0:
-        raise MediaError('No sufficiently clear frontal face detected')
+        raise NoFaceError('No sufficiently clear frontal face detected')
     x,y,bw,bh = max(boxes, key=lambda b:b[2]*b[3])
     x,y,bw,bh = [int(v/scale) for v in (x,y,bw,bh)]
     p=int(.15*max(bw,bh)); crop=rgb[max(0,y-p):min(h,y+bh+p),max(0,x-p):min(w,x+bw+p)]

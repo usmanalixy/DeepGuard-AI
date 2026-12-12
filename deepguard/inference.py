@@ -13,6 +13,17 @@ def probability(logit,temp): return float(torch.sigmoid(torch.as_tensor(logit)/t
 def verdict(p): return 'likely manipulated' if p>=.6 else 'likely genuine' if p<=.4 else 'uncertain'
 
 
+PHOTO_LIMITATION = 'This check cannot tell whether the entire photo was AI-generated.'
+
+
+def photo_verdict(score):
+    if score >= .6:
+        return 'Possible face swap'
+    if score <= .4:
+        return 'No strong face-swap signal detected'
+    return 'Uncertain face-swap result'
+
+
 def gradcam(model,x,rgb):
     activations=[]
     handle=model.backbone.features[-1].register_forward_hook(lambda m,i,o: activations.append(o))
@@ -60,7 +71,7 @@ class Engine:
                 rgb=read_image(path); x=image_tensor(rgb).unsqueeze(0).to(self.device); model,ck=self.models['image']
                 with torch.no_grad(): p=probability(model(x)[0],ck['temperature'])
                 cam=gradcam(model,x,rgb)
-                return {'kind':kind,'score':p,'verdict':verdict(p),'components':{'image':p},'heatmap_png_base64':cam,'scope':'Largest detected frontal face; heatmap is model attention, not proof.'}
+                return {'kind':kind,'score':p,'verdict':photo_verdict(p),'score_label':'Face-swap model score','limitation':PHOTO_LIMITATION,'components':{'image':p},'heatmap_png_base64':cam,'scope':'Largest detected frontal face only; heatmap is model attention, not proof.'}
             if kind=='audio':
                 x=torch.from_numpy(read_audio(path)).unsqueeze(0).to(self.device); model,ck=self.models['audio']
                 with torch.no_grad(): p=probability(model(x)[0],ck['temperature'])

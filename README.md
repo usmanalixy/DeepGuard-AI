@@ -60,6 +60,8 @@ Repeat baseline evaluation. For Celeb-DF v2 build a new CSV with official test l
 python -m uvicorn deepguard.api:app --host 127.0.0.1 --port 8000
 ```
 In Codespaces select Ports > 8000 > Open in Browser; keep port private. On a local machine open http://localhost:8000 . API documentation: `/docs`. `/health` lists loaded weights. A missing model returns HTTP 503, never a random prediction. Checkpoint names must be image.pt, video.pt, audio.pt. Restart after replacing weights. `curl -F 'file=@sample.jpg' http://localhost:8000/predict`.
+Still-photo results refer to face-swap signals in the largest detected frontal face, not full-image AI generation or proof of authenticity. With no clear frontal face, an image is not assessed (HTTP 422). This wording and limitation are included in downloadable JSON reports.
+
 Uploads are removed after request completion; the browser can download a report containing cropped face heatmap data. 50 MiB file limit, 120-second media duration, 12 sampled video frames, first 4 seconds audio, largest frontal face. No identity tracking. Grad-CAM is attention, not a pixel-level manipulation mask. Uncertainty band 0.4–0.6 is a heuristic, not a statistically calibrated abstention guarantee. Report actual measured errors and coverage. MP3/MOV/AVI support depends on codecs.
 
 ## 6. Container

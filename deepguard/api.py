@@ -4,7 +4,7 @@ import logging,os,tempfile
 from fastapi import FastAPI,UploadFile,File,HTTPException
 from fastapi.responses import FileResponse
 from .inference import Engine
-from .preprocess import MediaError
+from .preprocess import MediaError, NoFaceError
 
 ROOT=Path(__file__).resolve().parents[1]; MAX_BYTES=50*1024*1024
 EXTS={'.jpg':'image','.jpeg':'image','.png':'image','.webp':'image','.mp4':'video','.mov':'video','.avi':'video','.wav':'audio','.flac':'audio','.mp3':'audio'}
@@ -34,6 +34,9 @@ def predict(file:UploadFile=File(...)):
                     f.write(chunk)
             if n==0: raise HTTPException(400,'Empty file')
             return engine.predict(path,kind)
+    except NoFaceError as exc:
+        detail = 'Image not assessed: no sufficiently clear frontal face was detected.' if kind == 'image' else str(exc)
+        raise HTTPException(422,detail) from exc
     except MediaError as exc: raise HTTPException(422,str(exc)) from exc
     except HTTPException: raise
     except Exception as exc:
