@@ -13,6 +13,13 @@ def probability(logit,temp): return float(torch.sigmoid(torch.as_tensor(logit)/t
 def verdict(p): return 'likely manipulated' if p>=.6 else 'likely genuine' if p<=.4 else 'uncertain'
 
 
+VIDEO_SCORE_LABELS = {
+    "video": "Temporal GRU model score",
+    "image": "Spatial model score (GRU unavailable)",
+    "fusion": "Combined visual model score",
+}
+SPATIAL_HEATMAP_NOTE = "This heatmap explains the spatial model on one frame, not the temporal GRU or combined video score."
+
 PHOTO_LIMITATION = 'This check cannot tell whether the entire photo was AI-generated.'
 
 
@@ -97,4 +104,10 @@ class Engine:
                 p=fuse(components,self.fusion); components['fusion']=p; primary='fusion'
             if 'image' in self.models:
                 m,_=self.models['image']; i=int(np.argmax(result['frame_scores'])); result['heatmap_png_base64']=gradcam(m,x[i:i+1],frames[i]); result['heatmap_time']=times[i]
-            result.update(score=p,verdict=verdict(p),components=components,primary_component=primary); return result
+            if result.get('heatmap_png_base64'):
+                result['heatmap_component']='image'
+                result['heatmap_note']=SPATIAL_HEATMAP_NOTE
+            result.update(score=p,verdict=verdict(p),components=components,primary_component=primary,
+                          score_label=VIDEO_SCORE_LABELS[primary],
+                          limitation='This model score is not proof that the video is authentic or manipulated.')
+            return result
