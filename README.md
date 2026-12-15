@@ -1,6 +1,14 @@
 # DeepGuard AI
 BTech AI & Data Science research prototype. Image facial forgery detector (plain EfficientNet-B0 or EfficientNet-B0 + FFT), 12-frame video GRU, standalone 4-second audio CNN, optional paired visual score fusion, Grad-CAM, FastAPI and a same-origin web interface. **No trained weights or datasets are included.** Scores are not proof of authenticity.
 
+## Reviewing a result
+
+After analysing media in the web demo, choose **Download text summary** for the verdict, model score, scope and limitations without the upload filename, media or heatmap. **Download JSON report** still exports the full model response, including the cropped-face heatmap when available. Review that JSON before sharing it.
+
+To run the browser-script regression tests with Node.js 18 or newer: `node --test tests/test_web_report.cjs`.
+
+See the [GRU holdout report](docs/gru-holdout-validation.md) for the difference between the fixed-cutoff evaluation and the demo's uncertainty band. Both describe a small pilot on one face-swap family, not detection of fully AI-generated photographs.
+
 ## 1. Setup (Linux/Codespaces)
 Use Python 3.11. Install ffmpeg and libsndfile1 (`sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1`).
 ```

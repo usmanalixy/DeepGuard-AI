@@ -1,6 +1,40 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeepGuard AI</title><style>
-*{box-sizing:border-box}body{font:16px system-ui;background:#101827;color:#e8edf6;max-width:760px;margin:44px auto;padding:0 20px}h1{font-size:36px;margin-bottom:6px}p{line-height:1.5;color:#a9b9ce}section{background:#1b2639;border:1px solid #35435a;border-radius:14px;padding:22px;margin:22px 0}button{background:#67d8c3;color:#0a2427;border:none;border-radius:8px;padding:12px 18px;font-weight:bold;cursor:pointer;margin:12px 8px 0 0}button:disabled{opacity:.5;cursor:wait}input{max-width:100%;margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}img{max-width:100%;width:224px;border-radius:8px}progress{width:100%;height:20px}#score{font-size:32px;font-weight:bold}small{color:#a9b9ce}</style><main><small>MEDIA FORENSICS · RESEARCH PROTOTYPE</small><h1>DeepGuard AI</h1><p>Analyse facial images, video frames and short speech samples. Model predictions are not proof of authenticity.</p><p><strong>Photo checks look for face swaps only.</strong> They cannot tell whether the entire photo was AI-generated.</p><section><div id="health">Checking models…</div><form id="form"><label for="file">Select a media file (50 MiB maximum)</label><br><input id="file" type="file" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.avi,.wav,.flac,.mp3" required><br><button id="submit">Analyse media</button></form><p id="status" role="status"></p></section><section id="result" hidden><h2 id="verdict"></h2><p id="limitation" hidden></p><div id="score"></div><progress id="bar" max="100"></progress><p id="scope"></p><div id="cam" hidden><h3 id="cam-title">Visual model attention</h3><p id="cam-note" hidden></p><img id="heat" alt="Grad-CAM overlay on cropped face"></div><h3>Component scores</h3><pre id="details"></pre><button id="save">Download JSON report</button></section></main><script>
+*{box-sizing:border-box}body{font:16px system-ui;background:#101827;color:#e8edf6;max-width:760px;margin:44px auto;padding:0 20px}h1{font-size:36px;margin-bottom:6px}p{line-height:1.5;color:#a9b9ce}section{background:#1b2639;border:1px solid #35435a;border-radius:14px;padding:22px;margin:22px 0}button{background:#67d8c3;color:#0a2427;border:none;border-radius:8px;padding:12px 18px;font-weight:bold;cursor:pointer;margin:12px 8px 0 0}button:disabled{opacity:.5;cursor:wait}input{max-width:100%;margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}img{max-width:100%;width:224px;border-radius:8px}progress{width:100%;height:20px}#score{font-size:32px;font-weight:bold}small{color:#a9b9ce}</style><main><small>MEDIA FORENSICS · RESEARCH PROTOTYPE</small><h1>DeepGuard AI</h1><p>Analyse facial images, video frames and short speech samples. Model predictions are not proof of authenticity.</p><p><strong>Photo checks look for face swaps only.</strong> They cannot tell whether the entire photo was AI-generated.</p><section><div id="health">Checking models…</div><form id="form"><label for="file">Select a media file (50 MiB maximum)</label><br><input id="file" type="file" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.avi,.wav,.flac,.mp3" required><br><button id="submit">Analyse media</button></form><p id="status" role="status"></p></section><section id="result" hidden><h2 id="verdict"></h2><p id="limitation" hidden></p><div id="score"></div><progress id="bar" max="100"></progress><p id="scope"></p><div id="cam" hidden><h3 id="cam-title">Visual model attention</h3><p id="cam-note" hidden></p><img id="heat" alt="Grad-CAM overlay on cropped face"></div><h3>Component scores</h3><pre id="details"></pre><button type="button" id="save-summary">Download text summary</button><button type="button" id="save">Download JSON report</button><p><small>The text summary leaves out the original filename, media and heatmap.</small></p></section></main><script>
 const $=id=>document.getElementById(id);let report=null;
+const scoreText=d=>(d.score*100).toFixed(1)+'% '+(d.score_label||'model score');
+$('file').addEventListener('change',()=>{
+  report=null;
+  $('result').hidden=true;
+  $('status').textContent='';
+});
 fetch('/health').then(r=>r.json()).then(d=>$('health').textContent='Loaded models: '+(d.models.join(', ')||'none — train models first')).catch(()=>$('health').textContent='Backend unavailable');
-$('form').addEventListener('submit',async e=>{e.preventDefault();let f=$('file').files[0];if(!f)return;report=null;$('result').hidden=true;if(f.size>50*1024*1024){$('status').textContent='File too large.';return;}$('submit').disabled=true;$('status').textContent='Analysing…';try{let body=new FormData();body.append('file',f);let r=await fetch('/predict',{method:'POST',body});let d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');report=d;$('verdict').textContent=d.verdict;$('limitation').textContent=d.limitation||'';$('limitation').hidden=!d.limitation;$('score').textContent=(d.score*100).toFixed(1)+'% '+(d.score_label||'model score');$('bar').value=d.score*100;$('scope').textContent=d.scope;$('details').textContent=JSON.stringify(d.components,null,2);$('cam').hidden=!d.heatmap_png_base64;const spatial=d.kind==='video';$('cam-title').textContent=spatial?'Spatial model attention (one frame)':'Visual model attention';$('cam-note').textContent=d.heatmap_note||'';$('cam-note').hidden=!d.heatmap_note;if(d.heatmap_png_base64){$('heat').src='data:image/png;base64,'+d.heatmap_png_base64;}else{$('heat').removeAttribute('src');}$('result').hidden=false;$('status').textContent='Analysis complete.';}catch(err){$('status').textContent=err.message;}finally{$('submit').disabled=false;}});
-$('save').onclick=()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='deepguard-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};</script></html>
+$('form').addEventListener('submit',async e=>{e.preventDefault();let f=$('file').files[0];if(!f||$('submit').disabled)return;report=null;$('result').hidden=true;if(f.size>50*1024*1024){$('status').textContent='File too large.';return;}$('submit').disabled=true;$('file').disabled=true;$('status').textContent='Analysing…';try{let body=new FormData();body.append('file',f);let r=await fetch('/predict',{method:'POST',body});let d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');report=d;$('verdict').textContent=d.verdict;$('limitation').textContent=d.limitation||'';$('limitation').hidden=!d.limitation;$('score').textContent=scoreText(d);$('bar').value=d.score*100;$('scope').textContent=d.scope;$('details').textContent=JSON.stringify(d.components,null,2);$('cam').hidden=!d.heatmap_png_base64;const spatial=d.kind==='video';$('cam-title').textContent=spatial?'Spatial model attention (one frame)':'Visual model attention';$('cam-note').textContent=d.heatmap_note||'';$('cam-note').hidden=!d.heatmap_note;if(d.heatmap_png_base64){$('heat').src='data:image/png;base64,'+d.heatmap_png_base64;}else{$('heat').removeAttribute('src');}$('result').hidden=false;$('status').textContent='Analysis complete.';}catch(err){$('status').textContent=err.message;}finally{$('submit').disabled=false;$('file').disabled=false;}});
+function textSummary(d) {
+  const lines=[
+    'DeepGuard AI | Research prototype',
+    'Model predictions are not proof of authenticity.',
+    '',
+    'Media type: '+d.kind,
+    'Result: '+d.verdict,
+    'Model score: '+scoreText(d),
+  ];
+  if(d.scope) lines.push('Scope: '+d.scope);
+  if(d.limitation) lines.push('Limitation: '+d.limitation);
+  if(d.heatmap_note) lines.push('Heatmap interpretation: '+d.heatmap_note);
+  return lines.join('\n')+'\n';
+}
+function download(content,type,filename) {
+  const url=URL.createObjectURL(new Blob([content],{type}));
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=filename;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('save-summary').onclick=()=>{
+  if(report) download(textSummary(report),'text/plain;charset=utf-8','deepguard-summary.txt');
+};
+$('save').onclick=()=>{
+  if(report) download(JSON.stringify(report,null,2),'application/json','deepguard-report.json');
+};
+</script></html>
